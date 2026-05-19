@@ -2,13 +2,21 @@ ifeq "$(AC_TYPES_INC)" ""
   $(error Error: The AC_TYPES_INC variable was not set. Cannot locate AC Datatypes installation)
 endif
 
-AC_MATH_INC = ../include
-
-ifeq "$(GCC_EXEC)" ""
-GCC_EXEC = g++
+ifeq "$(TESTS_DIR)" ""
+TESTS_DIR = .
 endif
 
-CXXFLAGS = -g -std=c++11
+AC_MATH_INC = $(TESTS_DIR)/../include
+
+ifeq "$(CXX)" ""
+CXX = g++
+endif
+
+ifneq "$(CXXFLAGS)" ""
+CXXUSERFLAGS = $(CXXFLAGS)
+endif
+
+CXXFLAGS = -O2 -std=c++14 $(CXXUSERFLAGS)
 LDFLAGS = -s -static-libstdc++
 WD = $(shell pwd)
 GCOV_ENABLED = false
@@ -21,7 +29,7 @@ GENHTML = $(GCOV_HOME)/genhtml
 CXXFLAGS += -coverage
 LDFLAGS += -lgcov
 GCOV_OPTS := --gcov-tool $(GCOV) --quiet --rc geninfo_auto_base=1 --rc lcov_branch_coverage=1 --external
-GCCVER = $(shell $(GCC_EXEC) -dumpversion)
+GCCVER = $(shell $(CXX) -dumpversion)
 GCOV_FILT_PAT := '/usr/include/*' '/usr/lib/*' '$(GCCVER)/*' 
 endif
 
@@ -65,17 +73,17 @@ SOURCES_CPP = \
   rtest_ac_sqrt.cpp \
   rtest_ac_sqrt_pwl.cpp
 
-OBJS = $(SOURCES_CPP:.cpp=.o)
+TARGETS = $(patsubst rtest_%.cpp,test_runner_%, $(SOURCES_CPP))
 
 GCOVDAT = $(SOURCES_CPP:.cpp=.gcda) $(SOURCES_CPP:.cpp=.gcno) $(SOURCES_CPP:.cpp=.o.base.info) $(SOURCES_CPP:.cpp=.o.test.info) $(SOURCES_CPP:.cpp=.o.total.info) $(SOURCES_CPP:.cpp=.o.filt.info) 
 
 # Compilation rule
-%.o: %.cpp
+test_runner_%: $(TESTS_DIR)/rtest_%.cpp
 ifeq "$(GCOV_ENABLED)" "true"
 	-@$(RM) *.gcda *.gcno
 endif
 	-@$(ECHO) "------------------------------ Compile  $< ----------------------------------"
-	@$(GCC_EXEC) $(CXXFLAGS) -I$(AC_TYPES_INC) -I$(AC_MATH_INC) $< $(LDFLAGS) $(LINK_LIBNAMES) -o $@ $(DIE)
+	@$(CXX) $(CXXFLAGS) -I$(AC_TYPES_INC) -I$(AC_MATH_INC) $< $(LDFLAGS) $(LINK_LIBNAMES) -o $@ $(DIE)
 ifeq "$(GCOV_ENABLED)" "true"
 	-@$(ECHO) "------------------------------ Prep     $< ----------------------------------"
 	-@$(RM) *.info
@@ -92,9 +100,9 @@ ifeq "$(GCOV_ENABLED)" "true"
 	@-$(ECHO) "HTML coverage report written to: file://$(WD)/$@-test-lcov/index.html"
 endif
 
-all: $(OBJS)
+all: $(TARGETS)
 
 .PHONY: clean
 clean:
-	@-$(RM) -r $(OBJS) $(GCOVDAT)
+	@-$(RM) -r $(TARGETS) $(GCOVDAT)
 
